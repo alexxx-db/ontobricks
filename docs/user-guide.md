@@ -219,6 +219,10 @@ Open **Ontology → Studio** for the force-directed map of every class. This is 
 
 If `Employé` inherits from `Personne` and `Personne` has `habiteÀ → Ville`, Studio and Mapping draw a dashed `Employé → Ville` edge. The entity panel lists it as inherited from `Personne` (read-only). Mapping reuses `Personne`’s `habiteÀ` mapping — there is no second SQL on `Employé`. OWL export still declares `rdfs:domain Personne` and `Employé rdfs:subClassOf Personne`.
 
+**Instance IRI scope**
+
+By default every mapped class mints its own instance URIs (`…/Azienda/{id}`), so a parent and a subclass mapped with the same ID become two separate nodes. Set **Domain → General → Instance IRI scope** to **Per hierarchy** to mint instance URIs from the root class instead (`…/Parte/{id}` for an `Azienda`). A parent and a subclass that share an ID then become one node carrying both types and all their relationships. Sibling subclasses under the same root must use distinct IDs, otherwise their instances merge; Mapping → Diagnostics flags mapped siblings with an `identity_scope` warning. Changing the scope requires rebuilding the Knowledge Graph.
+
 **Select**
 
 1. Click an entity to select only that entity and open its detail panel (1-hop neighbourhood highlight stays as today).
@@ -860,10 +864,12 @@ Click **Build** in the sidebar to manage your triple store:
 |---|---|---|
 | Badge | **TABLE · materialized copy** | **VIEW · no data copy** |
 | What Build does | Copies the gateway output into the Delta table | Refreshes the gateway definition; copies nothing |
-| Triple count shown | Stored row count, as of the last build | A live query against your source tables |
+| Triple count shown | Row count of the `_props` search-cache companion (approximate, see below) | Row count of the `_props` search-cache companion (approximate, see below) |
 | Freshness | Point-in-time snapshot — rebuild to refresh | Always reflects current source data |
 
 In both modes `…_inferred` stays a Delta table, so reasoning and cohort writes are unaffected.
+
+**Where the triple count comes from.** The status card and the header badge read the row count of the `_props` search-cache companion in both modes, so the page never re-runs the mapping SQL. The number approximates the build total: `_props` keeps only triples whose subject has an `rdf:type`, and it is stale while the cache is being rebuilt. If the relation has rows but the `_props` count is missing or cannot be read (for example the Search cache is off or has not been built yet), the card reads **count not available — refresh the search cache** instead of a number, and the badge reads **Triples loaded**. **Refresh cache** rebuilds the companions.
 
 **Explorer index snapshot.** Build materialises `_adj_out` / `_adj_in` for
 entity expansion, `_entity_search` (union) and `_entity_search_asserted` for
@@ -943,7 +949,7 @@ select seed entities and returns after you choose **Explore selected**.
 **Find & Filter:**
 - **Find**: Search for entities by label or URI — matching entities and their neighbors are highlighted and the camera zooms to focus on results
 - **Filters**: Advanced filtering by entity type, field (label/URI), match type
-  (starts with by default; contains, exact, ends with), with relationship depth
+  (contains by default; starts with, exact, ends with), with relationship depth
   control — rebuilds the graph with only matching triples
 
 **Entity Details Panel (right):**
@@ -1185,10 +1191,14 @@ Click **Inference** in the Knowledge Graph sidebar to run the multi-phase reason
 
 1. **OWL 2 RL** — Forward-chaining deductive closure on the ontology (infers subclass hierarchies, domain/range typing, property entailments)
 2. **SWRL Rules** — Evaluates user-defined rules (violation detection and optional materialization)
-3. **Graph Reasoning** — Transitive closure and symmetric expansion based on OWL property characteristics
+3. **Graph Reasoning** — Transitive closure, symmetric expansion and `owl:inverseOf` expansion, driven by the axioms declared in **Expr. & Axioms** (a self `propertyChain` `p ∘ p ⊑ p` makes `p` transitive; an `inverseOf` axiom adds the missing reverse triples, tagged `graph:inverse`). Neo4j does not support inverse expansion yet (logged no-op)
 4. **Constraint Checking** — Validates cardinality, functional properties, value constraints, and global rules
 
 Results are displayed as inferred triples and violations. Inferred triples can be **materialized** (written back) to the triple store.
+
+Rule outputs are materialised in full: datatype results (literal objects such as `riskTier = "high"`) are persisted alongside entity links, and an **Aggregate** rule with a *Result entity* types each matching group member with that class. An aggregate rule needs a group-by or aggregate property to classify instances (a global count only reports a violation).
+
+On a Lakehouse backend, ticking both **Write to Delta table** and **Append to graph database** no longer writes every triple twice when the Delta target is the graph's own `…_inferred` table: OntoBricks runs a single replace-write instead (the table is emptied first, as the Delta write always did).
 
 Builders can use **Purge Inferences** from **Build** (Lakebase and
 Lakehouse), **Inference**, or **Cohorts** to remove all materialized
@@ -1277,7 +1287,7 @@ cohort operations.
 |-------|-------------|
 | **Backend** | Select the Graph DB engine for this domain (`lakebase`, `databricks` / Lakehouse, or `neo4j`). Build always also creates the Unity Catalog triple-store family below. |
 | **Access type** | Lakehouse only. `Views only` (default) makes `…_data` a pass-through view over the gateway — nothing is duplicated. `Materialized - Faster but needs refresh` copies the mapped triples into `…_data` at build time. See [Materialization modes](#materialization-modes-lakehouse). |
-| **Search cache** | Lakehouse and Lakebase. On by default. Materializes adjacency, entity-search, and property indexes used by Explorer, GraphQL lists, and MCP `describe_entity`. Turn off to always read the live triple relation (Lakehouse Views only then hits mapping SQL). Re-enabling does not reuse a stale snapshot — Build or **Refresh cache** is required first (`pending_refresh`). Request `cache=true`/`false` on find, filter, GraphQL, and MCP overrides the switch. |
+| **Search cache** | Lakehouse and Lakebase. On by default, except on Lakehouse `Views only`, where it starts off because nothing refreshes the companion tables automatically (enabling it there shows a warning; **Keep disabled** reverts the switch). Materializes adjacency, entity-search, and property indexes used by Explorer, GraphQL lists, and MCP `describe_entity`. Turn off to always read the live triple relation (Lakehouse Views only then hits mapping SQL). Re-enabling does not reuse a stale snapshot — Build or **Refresh cache** is required first (`pending_refresh`). Request `cache=true`/`false` on find, filter, GraphQL, and MCP overrides the switch. |
 | **Triple-Store** | Read-only. Base name in the domain's registry `catalog.schema`: `triplestore_<domain>_V<version>`. Build creates four related objects from that base (see below). |
 | **Graph DB table** | Read-only. For Lakebase, the flat triple table name is derived as `g_<domain>_v<version>` in the configured Postgres schema (default `ontobricks_graph`). |
 
@@ -2036,7 +2046,7 @@ every push so they always match the JSON in the same commit.
 
 **Restore / migrate.** **Registry → Browse → Import → Load from GitHub
 repository** rebuilds the domains from the repository JSON files and opens the
-usual import preview (Skip / Overwrite / Rename). Turtle files are ignored on
+usual import preview (Skip / Add missing versions / Rename). Turtle files are ignored on
 import. The repository must already be configured and claimed in Settings.
 
 ## Troubleshooting
@@ -2479,7 +2489,7 @@ Reasoning discovers new facts (inferred triples) from your ontology rules:
 1. Select the reasoning **phases** to run:
    - **T-Box (OWL 2 RL)**: Infers class hierarchies, property inheritance, and domain/range constraints
    - **SWRL Rules**: Executes your custom business rules (e.g., "if Person hasParent Parent and Parent hasParent Grandparent, then Person hasGrandparent Grandparent")
-   - **Structural**: Applies transitivity, symmetry, and other property characteristics
+   - **Structural**: Applies transitivity, symmetry, and inverse expansion from the ontology's property characteristics and axioms
 2. Optionally enable **Materialization** to write inferred triples back to the triple store
 3. Click **Start Reasoning**
 4. Review the inferred triples — each shows the source rule and reasoning phase
@@ -2893,6 +2903,7 @@ After import you can:
 - **Virtual Attributes (computed on demand)**: A class of attribute that no mapping feeds and no build materialises — a Unity Catalog function computes it from the entity's ID when someone asks. Declare them in **Ontology → Studio → Attrs. → Virtual attributes** by picking a UC function that takes exactly one parameter; one attribute is created per returned column (or a single one for a scalar function), read from `information_schema`. In the Graph Explorer they appear in their own **Virtual Attributes** section under the mapped ones with a per-function **Compute** button, a **Compute all**, and a right-click shortcut; computed values are cached per entity for the page's lifetime, with **Recompute** as the refresh. Over MCP the declarations always ride along with `get_entity_context`; when a question is about a virtual attribute's value, the model should call `compute_virtual_attributes(entity_uri)` to run the UC function — nothing is computed unless asked. A failing function reports its error without denying the attributes that still resolve. Because they are never materialised, virtual attributes are **not queryable** in SPARQL or GraphQL and take no part in mappings, R2RML, SHACL or data-quality checks.
 - **Entity SHACL facets**: Check one entity against every enabled SHACL shape that applies to it — the shapes on its class, on its parent classes, and the global ones. In **Knowledge Graph → Explorer**, right-click a node and choose **Data quality → Data Quality Checks (N)**, or use **Check** in the node's **Data quality** section. The **Data Quality Checks** popup shows a scrollable activity log while the
 check runs, then one gauge per dimension (completeness, cardinality, uniqueness, consistency, conformance, structural): the share of checked shapes that passed, ignoring the ones that did not apply, were not evaluated or errored — a dash means nothing in that dimension could be checked. Clicking a gauge opens its section. Below, the shapes are listed by dimension in sections that start collapsed, each with its status — passed, failed (with its severity), not applicable (guard condition false), not evaluated (no SQL translation, such as `sh:closed`) or error — the values the entity carries on the constrained property, and the ancestor an inherited shape comes from. The status chips filter the list and open the sections that hold a match. Results are cached per entity for the page's lifetime; **Re-check** recomputes them. Checked nodes get a ring on the canvas: red when a Violation failed, amber when a Warning/Info failed or a shape errored, green when every shape passed or did not apply. The **Quality** toolbar toggle hides the rings. MCP clients get the same check through `check_entity_shacl_facets(entity_uri)`, which can be disabled per domain in the MCP policy.
+- **Graph Chat Depth is a hard limit**: The **Depth** dropdown now caps how far the assistant can traverse (`describe_entity` never goes deeper than the selected value, whatever the model asks for), so the same question no longer returns different totals at different settings. Search results list the entity types reached with counts, and a truncated result is reported as an explicit `TRUNCATED` warning with the number of omitted triples. The assistant is told not to present a total as complete when a type is missing or the result is truncated. Not yet covered: *Auto* depth and an aggregate counting tool (issue #252).
 - **Graph Chat ↔ MCP alignment**: Knowledge Graph → Chat discovers Datasets, Bridges, and Class Actions the same way MCP does (`get_entity_context`). **Viewers** can search / expand Explorer and use Graph Chat (those POSTs only read); load and node-action writes stay blocked. Executing an Action from Graph Chat is **confirmation-gated**: the agent proposes via `request_entity_action`, the UI shows a Confirm/Cancel card, and only Confirm runs the allow-listed UC function. Graph Chat does **not** expose MCP's direct `invoke_entity_action` tool.
 - **Named Neo4j connections**: Settings → Neo4j holds multiple named Bolt profiles (URI, database, username, Databricks secret). Domains with Graph Backend = Neo4j must pick one connection on Domain → General → Knowledge Graph; Test connection / Objects operate on the selected profile.
 - **Violation Details**: View quality check violations in a detailed modal with entity information.
@@ -2910,7 +2921,7 @@ check runs, then one gauge per dimension (completeness, cardinality, uniqueness,
 - **Duplicate domain names**: Save to registry is blocked when the sanitized name already exists (`/domain/check-name` + guard on **Save**); inline validation clears when the name is cleared or the check errors.
 - **Navbar domain identity**: Top bar name/version invalidate cached `/navbar/state` (and related caches) after domain mutations so reloads and navigations do not show stale labels for up to 15 seconds.
 - **Import/Export**: Import OWL and RDFS ontologies, import industry-standard ontologies (FIBO, CDISC, IOF, HL7 FHIR R4/R4B/R5), import/export R2RML mappings, and export OWL files.
-- **Registry OBX Export/Import**: Export one or more registry domains to a portable `.obx` file directly from **Registry → Browse** with per-domain version-mode selection (Latest / Active / All / Choose). Import with per-domain selection checkboxes plus conflict resolution (Skip / Overwrite / Rename). An integer `format_version` field ensures backward compatibility as the format evolves.
+- **Registry OBX Export/Import**: Export one or more registry domains to a portable `.obx` file directly from **Registry → Browse** with per-domain version-mode selection (Latest / Active / All / Choose). Import with per-domain selection checkboxes plus conflict resolution (Skip / Add missing versions / Rename). Existing local versions are never replaced; the highest newly written version starts as DRAFT. An integer `format_version` field ensures backward compatibility as the format evolves.
 - **GitHub Repository Mirror**: One GitHub repository per instance (**Settings → GitHub**) receives a commit on every registry save, organised by domain and version, with the OWL and R2RML Turtle files next to the JSON sources (ontology, rules, mappings, layouts, options). Restore with **Import → Load from GitHub repository**. See [Configuration → GitHub](#configuration--github-repository-mirror).
 - **Project Save/Load**: Save and load projects as JSON for backup or sharing.
 

@@ -22,6 +22,7 @@ from shared.config.constants import (
 from back.core.databricks import DocumentParseService
 from back.core.logging import get_logger
 from back.core.w3c.rdf_utils import uri_local_name
+from back.core.w3c.r2rml.InstanceIdentity import InstanceIdentity
 from back.core.errors import InfrastructureError, ValidationError
 from back.objects.session import is_valid_session_id
 
@@ -278,12 +279,12 @@ class Mapping:
                     )
                     time.sleep(AUTO_ASSIGN_CHUNK_COOLDOWN)
 
-                def on_step(msg: str, progress_pct: int = 0) -> None:
+                def on_step(msg: str, progress_pct: int = 0, _idx=chunk_idx, _num=chunk_num) -> None:
                     overall_pct = _auto_assign_chunk_pct(
-                        chunk_idx, num_chunks, progress_pct
+                        _idx, num_chunks, progress_pct
                     )
                     tm.update_progress(
-                        task.id, overall_pct, f"[{chunk_num}/{num_chunks}] {msg}"
+                        task.id, overall_pct, f"[{_num}/{num_chunks}] {msg}"
                     )
 
                 context_entity_mappings = entity_mappings + list(
@@ -2288,9 +2289,8 @@ class Mapping:
             and not self._references_excluded_entity(r, excluded_lookup)
         ]
 
-        entity_results = [
-            self._diagnose_entity(ent, ont_index) for ent in active_entities
-        ]
+        entity_results = [self._diagnose_entity(ent, ont_index) for ent in active_entities]
+        InstanceIdentity.flag_collisions(ontology, active_entities, entity_results)
         rel_results = [
             self._diagnose_relationship(rel, entity_lookup, ont_index)
             for rel in active_rels

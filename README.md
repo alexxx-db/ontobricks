@@ -2,7 +2,7 @@
   <img src="src/front/static/global/img/ontobricks-icon.svg" alt="OntoBricks Logo" width="120" height="120">
 </p>
 
-<h1 align="center">OntoBricks 0.9.2</h1>
+<h1 align="center">OntoBricks 0.9.5</h1>
 
 <p align="center">
   <strong>Turn your Databricks tables into a living knowledge graph — in four clicks.</strong>
@@ -26,6 +26,42 @@
 </p>
 
 ---
+
+### What's new in 0.9.5
+
+- **Cohort Builder can't OOM-kill the app**: live previews share one single-flight graph cache, run behind a concurrency gate (`ONTOBRICKS_COHORT_PREVIEW_CONCURRENCY`) and fail closed when the graph size is unknown. The designer now makes one `counters` call per edit instead of three (#323).
+- **Lakebase Autoscaling fixes**: synced tables go through the Postgres API (Provisioned is unchanged), a bare branch name such as `production` resolves against the project, and a Build fails fast with the exact `lakebase-perms.sh` command when the app role cannot use the graph schema.
+- **Graph Chat works for non-ASCII display names**: loopback headers are sent as the bytes they arrived with, so accounts with Korean or other non-ASCII names no longer hit `'ascii' codec can't encode`.
+- **No access-denied window after a deploy**: the app service principals get their own permissions back before the apps start.
+- **Explorer keeps what you searched for**: when the expand cap is hit, seeds and their direct neighbours win over level-2 neighbours (#314), and Find now defaults to **Contains** instead of *Starts with* (#330).
+- **Unity Catalog metadata is exact**: clustering and partition sections of `DESCRIBE` are no longer read as columns (#315).
+- **Failed global-config reads can't wipe saved settings**: when Lakebase compute is waking, failed reads serve the last good config, retry on cold start, and refuse saves whose own read failed (#313 / #319).
+- **`TaskManager` cleanup survives active-task bursts**: exceeding 100 concurrent active tasks no longer raises `IndexError` (#337).
+- **Security and code-quality hardening**: transitive `filelock` raised to `>=4.3.0` (`4.3.3` in `uv.lock`) to clear 30 Dependabot alerts, plus code-review fixes (MCP `ContextVar` default, SQL test `warehouse_id` logging, closure bindings).
+
+Full details are in the [Release Notes](releases/ReleaseNotes_V0.9.5.md). Product direction: [Roadmap December 2026](releases/Roadmap_2026-12.md).
+
+### What's new in 0.9.4
+
+- **OWL axioms drive graph reasoning**: a self `propertyChain` makes a property transitive and `owl:inverseOf` expands to the missing reverse triples (SQL `NOT EXISTS`, Delta and Lakebase; Neo4j logs a no-op).
+- **Rule outputs are fully materialised**: SWRL / Decision Table / Aggregate triples with literal objects are no longer dropped, and Aggregate rules now type their *Result entity*.
+- **Views-only triple count is accurate**: the Build page and status badge report the real `…_props` count instead of `Triples: 1` (#250).
+- **No more double-written inferences** on Lakehouse when both *Write to Delta* and *Append to graph* target the `…_inferred` table.
+- **Cohort designer can't take the app down**: live counters, path trace and sample values are bounded on large graphs (above 100k triples they show `—` instead of loading the whole graph) — fixes the 502 storms from #248.
+- **Graph Chat honours the Depth setting** and reports truncated or partial results instead of presenting them as complete (#252).
+- **Housekeeping**: refreshed `CONTRIBUTORS.md` and third-party licenses (`owlrl` W3C license corrected).
+
+Full details are in the [Release Notes](releases/ReleaseNotes_V0.9.4.md). Product direction: [Roadmap December 2026](releases/Roadmap_2026-12.md).
+
+### What's new in 0.9.3
+
+- **Hierarchy instance IRI scope**: opt-in root-class URIs so a parent and subclass mapped with the same business id share one Knowledge Graph node.
+- **Registry import consistency**: Add missing versions (never overwrite), Rename rewrites ontology URIs, highest new version starts as DRAFT.
+- **Graph Chat `max_tokens`**: configurable via `ONTOBRICKS_DTWIN_CHAT_MAX_TOKENS` (default 8192) for reasoning models.
+- **Docs match shipped transfer paths**: OBX UI + GitHub mirror only; the undocumented `registry_transfer` CLI section is gone.
+- **Dependency security floors**: Dependabot alerts for `oauthlib`, `opentelemetry-api`, and `dnspython` are closed; `databricks-sql-connector` ≥ 4.7.0 is required.
+
+Full details are in the [Release Notes](releases/ReleaseNotes_V0.9.3.md). Product direction: [Roadmap November 2026](releases/Roadmap_2026-11.md).
 
 ### What's new in 0.9.2
 
@@ -173,8 +209,8 @@ Every domain version carries a **DRAFT / IN-REVIEW / PUBLISHED** status enforced
 server-side. A **single editor** holds a DRAFT at a time (auto-releasing leases,
 admin take-over), a business-friendly **review workflow** collects sign-offs
 with a configurable quorum, and every decision is persisted append-only. Move
-domains between environments with the **OBX** export/import (UI or
-[CLI](docs/advanced_features.md#registry-import-and-export)).
+domains between environments with the **OBX** export/import or the
+[GitHub mirror](docs/advanced_features.md#registry-import-and-export).
 
 ### Pluggable graph engine
 Pick a backend **per domain**: **Lakebase (Postgres)** by default,

@@ -11,6 +11,53 @@ Center and the Sphinx site include the same files, grouped the same way.
 **New here?** [Get Started](getting-started.md) → [Examples](examples.md) →
 [User Guide](user-guide.md).
 
+## What's new in 0.9.5
+
+Patch on 0.9.4. Full details:
+[Release notes V0.9.5](../releases/ReleaseNotes_V0.9.5.md).
+Product direction: [Roadmap December 2026](../releases/Roadmap_2026-12.md).
+
+| Feature | Where it is documented |
+|---------|------------------------|
+| Cohort live previews: shared cache, concurrency gate, fail-closed size guard, `counters` endpoint | [Advanced features](advanced_features.md) |
+| Lakebase Autoscaling: synced tables via the Postgres API, bare branch resolution, schema privilege check | [Backend](backend.md), [Deployment](deployment.md) |
+| Graph Chat loopback headers for non-ASCII display names | [Release notes](../releases/ReleaseNotes_V0.9.5.md) |
+| Deploy restores app self-permissions before the apps start | [Deployment](deployment.md) |
+| Explorer expand cap keeps searched entities; Find defaults to *Contains* | [User Guide](user-guide.md) |
+| `DESCRIBE` clustering and partition sections no longer read as columns | [Release notes](../releases/ReleaseNotes_V0.9.5.md) |
+| Global-config read resilience on Lakebase wake-up; saves refuse failed reads (#313 / #319) | [Release notes](../releases/ReleaseNotes_V0.9.5.md) |
+| `TaskManager` cleanup safe under active-task bursts (#337) | [Release notes](../releases/ReleaseNotes_V0.9.5.md) |
+| Transitive `filelock>=4.3.0` security floor (30 Dependabot alerts cleared) and code-review fixes | [Release notes](../releases/ReleaseNotes_V0.9.5.md) |
+
+## What's new in 0.9.4
+
+Patch on 0.9.3. Full details:
+[Release notes V0.9.4](../releases/ReleaseNotes_V0.9.4.md).
+Product direction: [Roadmap December 2026](../releases/Roadmap_2026-12.md).
+
+| Feature | Where it is documented |
+|---------|------------------------|
+| Axiom-driven graph reasoning (`propertyChain` transitivity, `owl:inverseOf` expansion) | [User Guide](user-guide.md), [Architecture](architecture.md), [Backend](backend.md) |
+| Rule outputs with literal objects; Aggregate result class; no double write on Lakehouse | [User Guide](user-guide.md) |
+| Cohort live previews bounded on large graphs (100k triples) | [Advanced features](advanced_features.md) |
+| Graph Chat Depth is a hard limit; truncation reported | [User Guide](user-guide.md) |
+| Views-only triple count read from `_props`; `count_kind` on the status endpoint | [User Guide](user-guide.md), [API](api.md), [MCP](mcp.md) |
+| Search cache off by default on Lakehouse Views only | [User Guide](user-guide.md) |
+| `MCP_LEGACY_CONNECTION` switch | [MCP](mcp.md) |
+
+## What's new in 0.9.3
+
+Patch on 0.9.2. Full details:
+[Release notes V0.9.3](../releases/ReleaseNotes_V0.9.3.md).
+Product direction: [Roadmap November 2026](../releases/Roadmap_2026-11.md).
+
+| Feature | Where it is documented |
+|---------|------------------------|
+| Hierarchy instance IRI scope (opt-in root-class URIs) | [User Guide](user-guide.md), [Advanced features](advanced_features.md#ontology-specifics), [Architecture](architecture.md) |
+| Registry import Add missing / Rename / DRAFT newest | [User Guide](user-guide.md), [Advanced features](advanced_features.md#registry-import-and-export) |
+| Graph Chat `ONTOBRICKS_DTWIN_CHAT_MAX_TOKENS` (default 8192) | [Getting Started](getting-started.md) |
+| OBX + GitHub only (no `registry_transfer` CLI) | [Advanced features](advanced_features.md#registry-import-and-export) |
+
 ## What's new in 0.9.2
 
 Patch on 0.9.1. Full details:
@@ -74,7 +121,7 @@ release until this documentation is published.
 | Guide | What you'll find |
 |-------|------------------|
 | [User Guide](user-guide.md) | Domain cockpit, Studio, Knowledge Store, staged Generate, mapping, Explorer quality/rules/jobs, SPARQL, GitHub mirror. Ends with the [feature inventory](user-guide.md#feature-inventory) |
-| [Advanced features](advanced_features.md) | [Ontology specifics](advanced_features.md#ontology-specifics) (`name` vs `label`, URI minting, `ontobricks:` vocabulary), [registry import and export](advanced_features.md#registry-import-and-export) (OBX, `registry_transfer.sh`), [cohort discovery](advanced_features.md#cohort-discovery) |
+| [Advanced features](advanced_features.md) | [Ontology specifics](advanced_features.md#ontology-specifics) (`name` vs `label`, URI minting, `ontobricks:` vocabulary), [registry import and export](advanced_features.md#registry-import-and-export) (OBX, GitHub mirror), [cohort discovery](advanced_features.md#cohort-discovery) |
 | [MCP](mcp.md) | MCP server, Playground, clients, [Unity Catalog + Genie One registration](mcp.md#register-the-mcp-in-unity-catalog-and-genie-one) |
 
 ## Platform
@@ -131,6 +178,9 @@ Project overview: root [README](../README.md).
 ## Quick links
 
 - [Main README](../README.md)
-- [Release notes V0.9.1](../releases/ReleaseNotes_V0.9.1.md)
-- [Release notes V0.9.0](../releases/ReleaseNotes_V0.9.0.md)
+- [Release notes V0.9.5](../releases/ReleaseNotes_V0.9.5.md)
+- [Release notes V0.9.4](../releases/ReleaseNotes_V0.9.4.md)
+- [Release notes V0.9.3](../releases/ReleaseNotes_V0.9.3.md)
+- [Release notes V0.9.2](../releases/ReleaseNotes_V0.9.2.md)
+- [Roadmap December 2026](../releases/Roadmap_2026-12.md)
 - [Swagger UI](http://localhost:8000/docs) (local run)

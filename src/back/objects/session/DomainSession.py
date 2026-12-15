@@ -25,7 +25,7 @@ import hashlib
 import json
 import re
 from datetime import datetime, timezone
-from typing import Dict, Any, List, Optional, Set, Tuple
+from typing import TYPE_CHECKING, Dict, Any, List, Optional, Set, Tuple
 
 from back.core.logging import get_logger
 from back.core.mcp_tools import coerce_mcp_policy
@@ -33,6 +33,9 @@ from shared.config.constants import (
     DEFAULT_BASE_URI,
     DEFAULT_GRAPH_NAME,
 )
+
+if TYPE_CHECKING:
+    from back.objects.ontology.generate.GenerateDraftStore import GenerateDraftStore
 
 logger = get_logger(__name__)
 
@@ -1260,9 +1263,7 @@ class DomainSession:
             "description": self._data["domain"]["info"].get("description", ""),
             "author": self._data["domain"]["info"].get("author", ""),
             "llm_endpoint": self._data["domain"]["info"].get("llm_endpoint", ""),
-            "llm_endpoint_kind": self._data["domain"]["info"].get(
-                "llm_endpoint_kind", ""
-            ),
+            "llm_endpoint_kind": self._data["domain"]["info"].get("llm_endpoint_kind", ""),
             "mcp_enabled": self._data["domain"]["info"].get("mcp_enabled", False),
             "status": self._data["domain"]["info"].get("status", "DRAFT"),
             "review_quorum": max(
@@ -1298,6 +1299,7 @@ class DomainSession:
             "name": self._data["ontology"].get("name", ""),
             "base_uri": self._data["ontology"].get("base_uri", ""),
             "base_uri_auto": self._data["ontology"].get("base_uri_auto", False),
+            "identity_scope": self._data["ontology"].get("identity_scope", "class"),
             "description": self._data["ontology"].get("description", ""),
             "label_lang": self._data["ontology"].get("label_lang"),
             "comment_lang": self._data["ontology"].get("comment_lang"),
